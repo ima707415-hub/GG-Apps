@@ -14,5 +14,13 @@
     "icon": "🧩",
     "downloads": "0",
     "apkUrl": "https://github.com/ima707415-hub/GG-Apps/releases/download/gg-blocks-v1.0.0/ggblocks-debug.apk"
+  },
+  {
+    "name": "GG AI",
+    "category": "tools",
+    "description": "Локальный ИИ: чат Qwen 3.5 и генерация изображений SDXS без API",
+    "icon": "🤖",
+    "downloads": "0",
+    "apkUrl": "https://github.com/ima707415-hub/GG-Apps/releases/download/gg-ai-v0.2.0/ggai-debug.apk"
   }
 ]
