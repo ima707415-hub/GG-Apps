@@ -106,8 +106,8 @@ private fun GGAppsApp() {
             bottomBar = {
                 NavigationBar(containerColor = SurfaceGreen, contentColor = Accent) {
                     val tabs = listOf(
-                        Icons.Default.Home to "Home", Icons.Default.Search to "Explore",
-                        Icons.Default.CloudUpload to "Publish", Icons.Default.Person to "Profile"
+                        Icons.Default.Home to "Главная", Icons.Default.Search to "Каталог",
+                        Icons.Default.CloudUpload to "Опубликовать", Icons.Default.Person to "Профиль"
                     )
                     tabs.forEachIndexed { index, item ->
                         NavigationBarItem(
@@ -127,7 +127,7 @@ private fun GGAppsApp() {
         ) { padding ->
             when (selectedTab) {
                 2 -> PublishScreen(Modifier.padding(padding))
-                3 -> SimpleInfoScreen("Your profile", "Your published apps and downloads will appear here.", Modifier.padding(padding))
+                3 -> SimpleInfoScreen("Профиль", "Здесь будут отображаться опубликованные приложения и скачивания.", Modifier.padding(padding))
                 else -> HomeScreen(
                     search, { search = it }, visibleApps, loading, catalogError,
                     Modifier.padding(padding)
@@ -159,18 +159,18 @@ private fun HomeScreen(
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("GG Apps", color = WhiteGreen, fontSize = 23.sp, fontWeight = FontWeight.Bold)
-                    Text("COMMUNITY APP MARKET", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
+                    Text("МАГАЗИН ПРИЛОЖЕНИЙ", color = Muted, fontSize = 9.sp, letterSpacing = 1.5.sp)
                 }
-                Icon(Icons.Default.NotificationsNone, contentDescription = "Notifications", tint = Muted)
+                Icon(Icons.Default.NotificationsNone, contentDescription = "Уведомления", tint = Muted)
             }
         }
         item {
             Column(Modifier.fillMaxWidth().background(SurfaceGreen, RoundedCornerShape(24.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("Discover something\nnew.", color = WhiteGreen, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
-                Text("Independent apps. Shared freely.", color = Muted, fontSize = 14.sp)
+                Text("Независимые приложения. Бесплатно для всех.", color = Muted, fontSize = 14.sp)
                 OutlinedTextField(
                     value = search, onValueChange = onSearchChange, modifier = Modifier.fillMaxWidth(),
-                    placeholder = { Text("Search apps...", color = Muted) },
+                    placeholder = { Text("Поиск приложений...", color = Muted) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = Accent) },
                     singleLine = true, shape = RoundedCornerShape(16.dp),
                     colors = OutlinedTextFieldDefaults.colors(
@@ -180,33 +180,45 @@ private fun HomeScreen(
                 )
             }
         }
-        item { Text("Browse categories", color = WhiteGreen, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
+        item { Text("Категории", color = WhiteGreen, fontSize = 18.sp, fontWeight = FontWeight.Bold) }
         item {
             Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                CategoryChip("Games", Icons.Default.SportsEsports, Modifier.weight(1f))
-                CategoryChip("Tools", Icons.Default.Build, Modifier.weight(1f))
-                CategoryChip("Design", Icons.Default.Palette, Modifier.weight(1f))
+                CategoryChip("Игры", Icons.Default.SportsEsports, Modifier.weight(1f))
+                CategoryChip("Инструменты", Icons.Default.Build, Modifier.weight(1f))
+                CategoryChip("Дизайн", Icons.Default.Palette, Modifier.weight(1f))
             }
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Fresh discoveries", color = WhiteGreen, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text("Новые приложения", color = WhiteGreen, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 Spacer(Modifier.weight(1f))
-                Text("FREE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("БЕСПЛАТНО", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
-        if (loading) item { Text("Loading app catalogue…", color = Muted) }
-        else if (catalogError) item { Text("Could not load the catalogue. Check your internet connection and try again later.", color = Muted) }
+        if (loading) item { Text("Загрузка каталога…", color = Muted) }
+        else if (catalogError) item { Text("Не удалось загрузить каталог. Проверь подключение к интернету и попробуй позже.", color = Muted) }
         else if (apps.isEmpty()) item {
             Text(
-                if (search.isBlank()) "No apps published yet. Add an APK to the GitHub catalogue to show it here."
-                else "No apps found. Try another search.",
+                if (search.isBlank()) "Пока нет опубликованных приложений. Добавь APK в каталог GitHub, чтобы он появился здесь."
+                else "Ничего не найдено. Попробуй другой запрос.",
                 color = Muted
             )
         }
         else items(apps) { AppCard(it) }
-        item { Text("Made for curious minds • 777GDONLINE", color = Muted, fontSize = 11.sp) }
+        item { Text("Создано для любознательных • 777GDONLINE", color = Muted, fontSize = 11.sp) }
     }
+}
+
+private fun localizedCategory(category: String): String = when (category.lowercase()) {
+    "games", "game" -> "Игры"
+    "tools", "tool", "utilities" -> "Инструменты"
+    "design" -> "Дизайн"
+    "education", "learning" -> "Образование"
+    "music", "audio" -> "Музыка"
+    "video" -> "Видео"
+    "social" -> "Общение"
+    "other" -> "Другое"
+    else -> category
 }
 
 @Composable
@@ -227,7 +239,7 @@ private fun AppCard(app: AppEntry) {
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(app.name, color = WhiteGreen, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Text(app.category + "  •  " + app.downloads + " downloads", color = Muted, fontSize = 10.sp)
+            Text(localizedCategory(app.category) + "  •  " + app.downloads + " скачиваний", color = Muted, fontSize = 10.sp)
             Text(app.description, color = Muted, fontSize = 11.sp, maxLines = 2)
         }
         Spacer(Modifier.width(8.dp))
@@ -236,7 +248,7 @@ private fun AppCard(app: AppEntry) {
             colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Forest),
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
         ) {
-            Text("Download", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Скачать", fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
     }
 }
@@ -245,7 +257,7 @@ private fun enqueueApkDownload(context: Context, app: AppEntry) {
     val safeName = app.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "app" }
     val request = DownloadManager.Request(Uri.parse(app.downloadUrl))
         .setTitle(app.name)
-        .setDescription("Downloading from GG Apps")
+        .setDescription("Загрузка из GG Apps")
         .setMimeType("application/vnd.android.package-archive")
         .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
         .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "$safeName.apk")
@@ -258,12 +270,12 @@ private fun enqueueApkDownload(context: Context, app: AppEntry) {
 @Composable
 private fun PublishScreen(modifier: Modifier = Modifier) {
     Column(modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Text("Publish an app", color = WhiteGreen, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-        Text("Share your creation with the GG Apps community.", color = Muted)
+        Text("Опубликовать приложение", color = WhiteGreen, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+        Text("Поделись своим приложением с сообществом GG Apps.", color = Muted)
         Column(Modifier.fillMaxWidth().background(SurfaceGreen, RoundedCornerShape(22.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Default.CloudUpload, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp))
-            Text("Manual publishing for now", color = WhiteGreen, fontWeight = FontWeight.Bold)
-            Text("Upload your APK to a GitHub Release and add its download link to catalog.json in the GG Apps repository.", color = Muted, fontSize = 13.sp)
+            Text("Пока публикация вручную", color = WhiteGreen, fontWeight = FontWeight.Bold)
+            Text("Загрузи APK в GitHub Release и добавь ссылку на скачивание в файл catalog.json репозитория GG Apps.", color = Muted, fontSize = 13.sp)
         }
     }
 }
