@@ -198,8 +198,8 @@ private fun HomeScreen(
         if (loading) item { Text("Loading app catalogue…", color = Muted) }
         else if (catalogError) item { Text("Could not load the catalogue. Check your internet connection and try again later.", color = Muted) }
         else if (apps.isEmpty()) item { Text("No apps published yet. Add an APK to the GitHub catalogue to show it here.", color = Muted) }
-        else if (apps.isEmpty()) item { Text("No apps found. Try another search.", color = Muted) }
-        else items(apps) { AppCard(it) }
+        else if (visibleApps.isEmpty()) item { Text("No apps found. Try another search.", color = Muted) }
+        else items(visibleApps) { AppCard(it) }
         item { Text("Made for curious minds • 777GDONLINE", color = Muted, fontSize = 11.sp) }
     }
 }
