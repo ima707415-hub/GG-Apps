@@ -16,6 +16,13 @@ jobs:
           repository: ggml-org/llama.cpp
           ref: 441d0459869d534e94919e61c2193b4b7e8ef4a4
           path: third_party/llama.cpp
+      - name: Checkout stable-diffusion.cpp
+        uses: actions/checkout@v4
+        with:
+          repository: leejet/stable-diffusion.cpp
+          ref: 0915ceba368f3413fd964639d7a23843795b59a9
+          path: third_party/stable-diffusion.cpp
+          submodules: recursive
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
@@ -31,6 +38,24 @@ jobs:
           fi
           yes | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" "ndk;29.0.13113456" "cmake;3.31.6"
+      - name: Build offline SDXS image engine
+        run: |
+          cmake -S third_party/stable-diffusion.cpp -B build-sd -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$ANDROID_NDK_HOME/build/cmake/android.toolchain.cmake" \
+            -DANDROID_ABI=arm64-v8a \
+            -DANDROID_PLATFORM=android-33 \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DSD_BUILD_EXAMPLES=ON \
+            -DSD_BUILD_PCH=OFF \
+            -DSD_WEBP=OFF \
+            -DSD_WEBM=OFF \
+            -DSD_OPENCL=OFF \
+            -DGGML_OPENMP=OFF \
+            -DGGML_NATIVE=OFF
+          cmake --build build-sd --target sd-cli --parallel 2
+          mkdir -p ggai/src/main/jniLibs/arm64-v8a
+          cp build-sd/bin/sd-cli ggai/src/main/jniLibs/arm64-v8a/libsd.so
+          chmod 755 ggai/src/main/jniLibs/arm64-v8a/libsd.so
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
