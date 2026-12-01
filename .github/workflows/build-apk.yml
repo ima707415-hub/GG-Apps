@@ -1,4 +1,4 @@
-name: Build GG Apps and GG Blocks APKs
+name: Build GG Apps, GG Blocks and GG AI APKs
 on:
   push:
     branches: [ "main" ]
@@ -10,11 +10,21 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout llama.cpp
+        uses: actions/checkout@v4
+        with:
+          repository: ggml-org/llama.cpp
+          ref: 441d0459869d534e94919e61c2193b4b7e8ef4a4
+          path: third_party/llama.cpp
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: "17"
+      - name: Set up Android native toolchain
+        run: |
+          yes | sdkmanager --licenses >/dev/null
+          sdkmanager "ndk;29.0.13113456" "cmake;3.31.6"
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -42,7 +52,6 @@ jobs:
           name: GG-Blocks-debug
           path: ggblocks/build/outputs/apk/debug/ggblocks-debug.apk
           if-no-files-found: error
-
       - name: Upload GG AI APK
         uses: actions/upload-artifact@v4
         with:
