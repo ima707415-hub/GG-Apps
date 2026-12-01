@@ -15,9 +15,11 @@ import org.json.JSONArray
 import java.net.HttpURLConnection
 import java.net.URL
 
+private const val UPDATE_CATALOG_URL = "https://raw.githubusercontent.com/ima707415-hub/GG-Apps/main/catalog.json"
+
 class AppUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
-        val connection = URL(CATALOG_URL).openConnection() as HttpURLConnection
+        val connection = URL(UPDATE_CATALOG_URL).openConnection() as HttpURLConnection
         connection.connectTimeout = 15000
         connection.readTimeout = 15000
         val catalog = connection.inputStream.bufferedReader().use { JSONArray(it.readText()) }
