@@ -173,16 +173,7 @@ private fun GGAIApp() {
                 shape = RoundedCornerShape(20.dp)
             ) {
                 if (mode == Mode.IMAGE) {
-                    Column(
-                        Modifier.fillMaxSize().padding(20.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Text("✦", color = Green, fontSize = 54.sp)
-                        Text("Генерация изображений", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Spacer(Modifier.height(8.dp))
-                        Text("Локальная генерация появится отдельным этапом. Сейчас настраиваем офлайн-чат для твоего телефона.", color = Muted, fontSize = 13.sp)
-                    }
+                    ImageGeneratorScreen()
                 } else {
                     LazyColumn(
                         Modifier.fillMaxSize().padding(14.dp),
