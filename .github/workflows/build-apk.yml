@@ -83,6 +83,15 @@ jobs:
           name: GG-Blocks-debug
           path: ggblocks/build/outputs/apk/debug/ggblocks-debug.apk
           if-no-files-found: error
+      - name: Publish GG AI release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gg-ai-v0.2.0
+          name: GG AI v0.2.0
+          body: "GG AI от 777GDONLINE: локальный чат Qwen 3.5 и генерация изображений SDXS без API."
+          files: ggai/build/outputs/apk/debug/ggai-debug.apk
+          overwrite_files: true
+          make_latest: false
       - name: Upload GG AI APK
         uses: actions/upload-artifact@v4
         with:
