@@ -6,5 +6,13 @@
     "icon": "📷",
     "downloads": "0",
     "apkUrl": "https://github.com/ima707415-hub/GG-Apps/releases/download/V1.0.0/app-debug.apk"
+  },
+  {
+    "name": "GG Blocks",
+    "category": "games",
+    "description": "Яркая блочная головоломка с классическим режимом, заданиями и уровнями",
+    "icon": "🧩",
+    "downloads": "0",
+    "apkUrl": "https://github.com/ima707415-hub/GG-Apps/releases/download/gg-blocks-v1.0.0/ggblocks-debug.apk"
   }
 ]
