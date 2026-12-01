@@ -1,6 +1,8 @@
 package com.ggapps.blocks
 
 import android.os.Bundle
+import android.media.AudioManager
+import android.media.ToneGenerator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -11,9 +13,11 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -57,6 +61,13 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun GGBlocksGame() {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val toneGenerator = remember { ToneGenerator(AudioManager.STREAM_MUSIC, 70) }
+    DisposableEffect(toneGenerator) {
+        onDispose { toneGenerator.release() }
+    }
+    fun playTone(tone: Int, duration: Int = 110) {
+        toneGenerator.startTone(tone, duration)
+    }
     var board by remember { mutableStateOf(List(64) { -1 }) }
     var pieces by remember { mutableStateOf(newPieces()) }
     var selected by remember { mutableIntStateOf(-1) }
@@ -112,6 +123,7 @@ private fun GGBlocksGame() {
         fullCols.forEach { c -> (0..7).forEach { r -> updated[r * 8 + c] = -1 } }
 
         val cleared = fullRows.size + fullCols.size
+        playTone(if (cleared > 0) ToneGenerator.TONE_PROP_PROMPT else ToneGenerator.TONE_PROP_ACK, if (cleared > 0) 180 else 95)
         val gained = piece.cells.size * 10 + cleared * 100
         board = updated
         score += gained
@@ -220,6 +232,7 @@ private fun GGBlocksGame() {
                                     onDragStart = {
                                         if (piece != null && !gameOver) {
                                             selected = index
+                                            playTone(ToneGenerator.TONE_PROP_BEEP, 80)
                                             dragDelta = Offset.Zero
                                             message = "Перетащи фигуру на поле"
                                         }
@@ -251,10 +264,26 @@ private fun GGBlocksGame() {
                                     if (piece != null && !gameOver) dragDelta += amount
                                 }
                             }
-                            .clickable { if (piece != null && !gameOver) selected = index },
+                            .clickable {
+                                if (piece != null && !gameOver) {
+                                    if (selected != index) playTone(ToneGenerator.TONE_PROP_BEEP, 80)
+                                    selected = index
+                                }
+                            },
                         contentAlignment = Alignment.Center
                     ) {
-                        if (piece != null) PiecePreview(piece)
+                        if (piece != null) {
+                            PiecePreview(
+                                piece,
+                                Modifier.graphicsLayer {
+                                    translationX = if (selected == index) dragDelta.x else 0f
+                                    translationY = if (selected == index) dragDelta.y else 0f
+                                    val scale = if (selected == index) 1.08f else 1f
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
+                            )
+                        }
                         else Text("✓", color = Color(0xFF69E6FF), fontSize = 24.sp)
                     }
                 }
@@ -285,10 +314,10 @@ private fun StatCard(label: String, value: String, modifier: Modifier = Modifier
 }
 
 @Composable
-private fun PiecePreview(piece: Piece) {
+private fun PiecePreview(piece: Piece, modifier: Modifier = Modifier) {
     val maxRow = piece.cells.maxOf { it.first }
     val maxCol = piece.cells.maxOf { it.second }
-    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+    Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(3.dp)) {
         repeat(maxRow + 1) { r ->
             Row(horizontalArrangement = Arrangement.spacedBy(3.dp)) {
                 repeat(maxCol + 1) { c ->
