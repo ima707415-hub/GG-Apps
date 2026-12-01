@@ -37,7 +37,9 @@ private const val SDXS_FILE = "sdxs-512-tinySDdistilled_Q8_0.gguf"
 private const val SDXS_URL = "https://huggingface.co/concedo/sdxs-512-tinySDdistilled-GGUF/resolve/3144d898d61492f8382ffcabec055733fc5b2a0e/sdxs-512-tinySDdistilled_Q8_0.gguf?download=true"
 
 @Composable
-internal fun ImageGeneratorScreen() {
+internal fun ImageGeneratorScreen(
+    onTranslatePrompt: (suspend (String) -> String)? = null
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val green = Color(0xFF42D392)
@@ -139,10 +141,16 @@ internal fun ImageGeneratorScreen() {
                 onClick = {
                     val text = prompt.trim()
                     busy = true
-                    status = "Создаю изображение на телефоне. Это может занять несколько минут…"
+                    status = if (onTranslatePrompt != null) {
+                        "Перевожу описание на английский…"
+                    } else {
+                        "Создаю изображение на телефоне…"
+                    }
                     resultBitmap = null
                     scope.launch {
                         try {
+                            val imagePrompt = onTranslatePrompt?.invoke(text)?.ifBlank { text } ?: text
+                            status = "Генерирую изображение на телефоне. Это может занять несколько минут…"
                             val output = withContext(Dispatchers.IO) {
                                 val memory = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
                                 val memoryInfo = ActivityManager.MemoryInfo()
@@ -159,7 +167,16 @@ internal fun ImageGeneratorScreen() {
                                 val process = ProcessBuilder(
                                     executable.absolutePath,
                                     "-m", modelFile.absolutePath,
-                                    "-p", text,
+                                    "-p", imagePrompt,
+                                    "-n", buildString {
+                                        append("extra people, duplicate subjects, extra limbs, distorted anatomy, blurry, text, watermark")
+                                        val lowerPrompt = imagePrompt.lowercase()
+                                        if (lowerPrompt.contains("adult man") || lowerPrompt.contains("male person") || lowerPrompt.contains("man walking")) {
+                                            append(", woman, girl, female person")
+                                        } else if (lowerPrompt.contains("adult woman") || lowerPrompt.contains("female person") || lowerPrompt.contains("woman walking")) {
+                                            append(", man, boy, male person")
+                                        }
+                                    },
                                     "--cfg-scale", "1",
                                     "--steps", "1",
                                     "-W", "512",
