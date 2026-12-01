@@ -1,6 +1,10 @@
 package com.ggapps.store
 
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -15,9 +19,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.net.URL
 
 private val Forest = Color(0xFF071C14)
 private val SurfaceGreen = Color(0xFF102D20)
@@ -25,6 +34,7 @@ private val CardGreen = Color(0xFF123A28)
 private val Accent = Color(0xFF8AFFB5)
 private val Muted = Color(0xFFA7D7B8)
 private val WhiteGreen = Color(0xFFE5FFEF)
+private const val CATALOG_URL = "https://raw.githubusercontent.com/ima707415-hub/GG-Apps/main/catalog.json"
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -34,22 +44,57 @@ class MainActivity : ComponentActivity() {
 }
 
 private data class AppEntry(
-    val name: String, val category: String, val description: String,
-    val icon: String, val color: Color, val downloads: String
+    val name: String,
+    val category: String,
+    val description: String,
+    val icon: String,
+    val downloads: String,
+    val downloadUrl: String
 )
 
-private val sampleApps = listOf(
-    AppEntry("Pixel Notes", "Productivity", "A clean space for quick notes and ideas.", "✎", Color(0xFF356B50), "2.4K"),
-    AppEntry("Orbit Runner", "Games", "A tiny arcade adventure among the stars.", "◉", Color(0xFF315C72), "1.8K"),
-    AppEntry("Color Studio", "Design", "Simple palettes for your next creative project.", "✿", Color(0xFF76513F), "960"),
-    AppEntry("Focus Timer", "Tools", "Keep tasks moving with a calm focus timer.", "◷", Color(0xFF536B43), "740")
-)
+private fun parseCatalog(json: String): List<AppEntry> {
+    val array = JSONArray(json)
+    return buildList {
+        for (i in 0 until array.length()) {
+            val item = array.getJSONObject(i)
+            val url = item.optString("apkUrl")
+            if (!url.startsWith("https://")) continue
+            add(
+                AppEntry(
+                    name = item.optString("name", "Unnamed app"),
+                    category = item.optString("category", "Other"),
+                    description = item.optString("description", ""),
+                    icon = item.optString("icon", "▣"),
+                    downloads = item.optString("downloads", "—"),
+                    downloadUrl = url
+                )
+            )
+        }
+    }
+}
 
 @Composable
 private fun GGAppsApp() {
     var search by remember { mutableStateOf("") }
     var selectedTab by remember { mutableIntStateOf(0) }
-    val visibleApps = sampleApps.filter {
+    var apps by remember { mutableStateOf<List<AppEntry>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var catalogError by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        try {
+            apps = withContext(Dispatchers.IO) {
+                URL(CATALOG_URL).openStream().bufferedReader().use { parseCatalog(it.readText()) }
+            }
+            catalogError = false
+        } catch (_: Exception) {
+            catalogError = true
+        } finally {
+            loading = false
+        }
+    }
+
+    val visibleApps = apps.filter {
         it.name.contains(search, ignoreCase = true) || it.category.contains(search, ignoreCase = true)
     }
     MaterialTheme(colorScheme = darkColorScheme(
@@ -83,14 +128,24 @@ private fun GGAppsApp() {
             when (selectedTab) {
                 2 -> PublishScreen(Modifier.padding(padding))
                 3 -> SimpleInfoScreen("Your profile", "Your published apps and downloads will appear here.", Modifier.padding(padding))
-                else -> HomeScreen(search, { search = it }, visibleApps, Modifier.padding(padding))
+                else -> HomeScreen(
+                    search, { search = it }, visibleApps, loading, catalogError,
+                    Modifier.padding(padding)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun HomeScreen(search: String, onSearchChange: (String) -> Unit, apps: List<AppEntry>, modifier: Modifier = Modifier) {
+private fun HomeScreen(
+    search: String,
+    onSearchChange: (String) -> Unit,
+    apps: List<AppEntry>,
+    loading: Boolean,
+    catalogError: Boolean,
+    modifier: Modifier = Modifier
+) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 24.dp),
@@ -140,7 +195,10 @@ private fun HomeScreen(search: String, onSearchChange: (String) -> Unit, apps: L
                 Text("FREE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
         }
-        if (apps.isEmpty()) item { Text("No apps found. Try another search.", color = Muted) }
+        if (loading) item { Text("Loading app catalogue…", color = Muted) }
+        else if (catalogError) item { Text("Could not load the catalogue. Check your internet connection and try again later.", color = Muted) }
+        else if (apps.isEmpty()) item { Text("No apps published yet. Add an APK to the GitHub catalogue to show it here.", color = Muted) }
+        else if (apps.isEmpty()) item { Text("No apps found. Try another search.", color = Muted) }
         else items(apps) { AppCard(it) }
         item { Text("Made for curious minds • 777GDONLINE", color = Muted, fontSize = 11.sp) }
     }
@@ -156,9 +214,10 @@ private fun CategoryChip(label: String, icon: androidx.compose.ui.graphics.vecto
 
 @Composable
 private fun AppCard(app: AppEntry) {
+    val context = LocalContext.current
     Row(Modifier.fillMaxWidth().background(SurfaceGreen, RoundedCornerShape(20.dp)).padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-        Box(Modifier.size(54.dp).background(app.color, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
-            Text(app.icon, color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.Bold)
+        Box(Modifier.size(54.dp).background(CardGreen, RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+            Text(app.icon, color = Accent, fontSize = 25.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.width(13.dp))
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -167,8 +226,28 @@ private fun AppCard(app: AppEntry) {
             Text(app.description, color = Muted, fontSize = 11.sp, maxLines = 2)
         }
         Spacer(Modifier.width(8.dp))
-        Text("FREE", color = Accent, fontSize = 10.sp, fontWeight = FontWeight.Black)
+        Button(
+            onClick = { enqueueApkDownload(context, app) },
+            colors = ButtonDefaults.buttonColors(containerColor = Accent, contentColor = Forest),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
+        ) {
+            Text("Download", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
     }
+}
+
+private fun enqueueApkDownload(context: Context, app: AppEntry) {
+    val safeName = app.name.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "app" }
+    val request = DownloadManager.Request(Uri.parse(app.downloadUrl))
+        .setTitle(app.name)
+        .setDescription("Downloading from GG Apps")
+        .setMimeType("application/vnd.android.package-archive")
+        .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+        .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, "$safeName.apk")
+        .setAllowedOverMetered(true)
+        .setAllowedOverRoaming(false)
+    val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    manager.enqueue(request)
 }
 
 @Composable
@@ -178,8 +257,8 @@ private fun PublishScreen(modifier: Modifier = Modifier) {
         Text("Share your creation with the GG Apps community.", color = Muted)
         Column(Modifier.fillMaxWidth().background(SurfaceGreen, RoundedCornerShape(22.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Default.CloudUpload, contentDescription = null, tint = Accent, modifier = Modifier.size(34.dp))
-            Text("APK publishing is coming soon", color = WhiteGreen, fontWeight = FontWeight.Bold)
-            Text("Uploads will be enabled after secure file storage and app review are added.", color = Muted, fontSize = 13.sp)
+            Text("Manual publishing for now", color = WhiteGreen, fontWeight = FontWeight.Bold)
+            Text("Upload your APK to a GitHub Release and add its download link to catalog.json in the GG Apps repository.", color = Muted, fontSize = 13.sp)
         }
     }
 }
