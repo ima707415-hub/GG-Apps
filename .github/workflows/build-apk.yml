@@ -1,4 +1,4 @@
-name: Build GG Apps APK
+name: Build GG Apps and GG Blocks APKs
 on:
   push:
     branches: [ "main" ]
@@ -19,11 +19,17 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.9"
-      - name: Build debug APK
-        run: gradle :app:assembleDebug
-      - name: Upload APK
+      - name: Build debug APKs
+        run: gradle :app:assembleDebug :ggblocks:assembleDebug
+      - name: Upload GG Apps APK
         uses: actions/upload-artifact@v4
         with:
           name: GG-Apps-debug
           path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+      - name: Upload GG Blocks APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GG-Blocks-debug
+          path: ggblocks/build/outputs/apk/debug/ggblocks-debug.apk
           if-no-files-found: error
