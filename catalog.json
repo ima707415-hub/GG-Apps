@@ -5,7 +5,10 @@
     "description": "Приложение камеры",
     "icon": "📷",
     "downloads": "0",
-    "apkUrl": "https://github.com/ima707415-hub/GG-Apps/releases/download/V1.0.0/app-debug.apk"
+    "apkUrl": "https://github.com/ima707415-hub/GG-Apps/releases/download/V1.0.0/app-debug.apk",
+    "packageName": "online.ggd.camera",
+    "version": "1.0",
+    "versionCode": 1
   },
   {
     "name": "GG Blocks",
