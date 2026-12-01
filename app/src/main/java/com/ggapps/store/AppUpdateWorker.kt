@@ -35,14 +35,15 @@ class AppUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWor
             } catch (_: PackageManager.NameNotFoundException) { null } ?: continue
             val installedCode = if (Build.VERSION.SDK_INT >= 28) installed.longVersionCode else @Suppress("DEPRECATION") installed.versionCode.toLong()
             if (latestCode > installedCode && latestCode > prefs.getLong(packageName, 0L)) {
-                notifyUpdate(item.optString("name", "приложение"), packageName.hashCode())
-                prefs.edit().putLong(packageName, latestCode).apply()
+                if (notifyUpdate(item.optString("name", "приложение"), packageName.hashCode())) {
+                    prefs.edit().putLong(packageName, latestCode).apply()
+                }
             }
         }
         Result.success()
     } catch (_: Exception) { Result.retry() }
 
-    private fun notifyUpdate(name: String, id: Int) {
+    private fun notifyUpdate(name: String, id: Int): Boolean {
         val channel = "app_updates"
         val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(
@@ -59,8 +60,8 @@ class AppUpdateWorker(context: Context, params: WorkerParameters) : CoroutineWor
             .setContentIntent(pending)
             .setAutoCancel(true)
             .build()
-        if (Build.VERSION.SDK_INT < 33 || applicationContext.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
-            NotificationManagerCompat.from(applicationContext).notify(id, notification)
-        }
+        if (Build.VERSION.SDK_INT >= 33 && applicationContext.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+        NotificationManagerCompat.from(applicationContext).notify(id, notification)
+        return true
     }
 }
