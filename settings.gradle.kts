@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "GG-Apps"
-include(":app", ":ggblocks")
+include(":app", ":ggblocks", ":ggai")
