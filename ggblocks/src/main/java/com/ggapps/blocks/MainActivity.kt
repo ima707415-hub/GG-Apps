@@ -51,11 +51,12 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun GGBlocksGame() {
+    val context = androidx.compose.ui.platform.LocalContext.current
     var board by remember { mutableStateOf(List(64) { -1 }) }
     var pieces by remember { mutableStateOf(newPieces()) }
     var selected by remember { mutableIntStateOf(-1) }
     var score by remember { mutableIntStateOf(0) }
-    var best by remember { mutableIntStateOf(0) }
+    var best by remember { mutableIntStateOf(context.getSharedPreferences("gg_blocks", 0).getInt("best", 0)) }
     var level by remember { mutableIntStateOf(1) }
     var lines by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("Выбери фигуру, затем клетку на поле") }
@@ -104,7 +105,10 @@ private fun GGBlocksGame() {
         val gained = piece.cells.size * 10 + cleared * 100
         board = updated
         score += gained
-        if (score > best) best = score
+        if (score > best) {
+            best = score
+            context.getSharedPreferences("gg_blocks", 0).edit().putInt("best", best).apply()
+        }
         lines += cleared
         if (lines >= level * 3) {
             level += 1
