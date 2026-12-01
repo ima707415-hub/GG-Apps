@@ -87,14 +87,20 @@ private fun GGAIApp() {
         onDispose { context.unregisterReceiver(receiver) }
     }
 
+    var previousMode by remember { mutableStateOf(Mode.CHAT) }
+
     LaunchedEffect(mode) {
-        if (modelReady) {
+        val oldMode = previousMode
+        previousMode = mode
+        if (modelReady && oldMode != mode) {
             if (mode == Mode.IMAGE) {
                 withContext(Dispatchers.IO) { engine.cleanUp() }
-            } else {
+            } else if (oldMode == Mode.IMAGE) {
                 try {
-                    engine.loadModel(modelFile.absolutePath)
-                    engine.setSystemPrompt(SYSTEM_PROMPT)
+                    withContext(Dispatchers.IO) {
+                        engine.loadModel(modelFile.absolutePath)
+                        engine.setSystemPrompt(SYSTEM_PROMPT)
+                    }
                     notice = "Qwen 3.5 0.8B готова · чат работает офлайн"
                 } catch (e: Exception) {
                     notice = "Не удалось снова загрузить Qwen: ${e.message ?: "ошибка"}"
@@ -192,7 +198,35 @@ private fun GGAIApp() {
                 shape = RoundedCornerShape(20.dp)
             ) {
                 if (mode == Mode.IMAGE) {
-                    ImageGeneratorScreen()
+                    ImageGeneratorScreen(
+                        onTranslatePrompt = { userText ->
+                            if (!modelFile.exists() || modelFile.length() < 100_000_000L) {
+                                userText
+                            } else {
+                                withContext(Dispatchers.IO) {
+                                    var loaded = false
+                                    try {
+                                        engine.loadModel(modelFile.absolutePath)
+                                        loaded = true
+                                        engine.setSystemPrompt(
+                                            "You are a precise Russian-to-English translator for image-generation prompts. " +
+                                                "Translate the user's description into clear, natural English. Preserve the exact subject, " +
+                                                "gender, number of people and animals, action, objects, and setting. Never change a man into a woman " +
+                                                "or a woman into a man. Do not add new subjects. Output only the English prompt, with no explanation."
+                                        )
+                                        val translated = StringBuilder()
+                                        engine.sendUserPrompt(
+                                            "Translate this image description into English:\\n$userText",
+                                            128
+                                        ).collect { token -> translated.append(token) }
+                                        translated.toString().trim().ifBlank { userText }
+                                    } finally {
+                                        if (loaded) engine.cleanUp()
+                                    }
+                                }
+                            }
+                        }
+                    )
                 } else {
                     LazyColumn(
                         Modifier.fillMaxSize().padding(14.dp),
