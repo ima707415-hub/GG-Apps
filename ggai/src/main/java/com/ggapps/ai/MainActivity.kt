@@ -1,6 +1,13 @@
 package com.ggapps.ai
 
+import android.app.DownloadManager
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.net.Uri
 import android.os.Bundle
+import android.os.Environment
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
@@ -19,6 +26,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.arm.aichat.AiChat
+import kotlinx.coroutines.launch
+import java.io.File
+
+private const val MODEL_FILE = "Qwen3.5-0.8B-Q4_0.gguf"
+private const val MODEL_URL = "https://huggingface.co/ggml-org/Qwen3.5-0.8B-GGUF/resolve/main/Qwen3.5-0.8B-Q4_0.gguf?download=true"
+private const val SYSTEM_PROMPT = "Ты GG AI — полезный русскоязычный ИИ-ассистент. Отвечай ясно, доброжелательно и по делу."
 
 private val Bg = Color(0xFF0B1110)
 private val Panel = Color(0xFF151F1C)
@@ -26,11 +40,7 @@ private val Green = Color(0xFF42D392)
 private val Ink = Color(0xFFEAF4EF)
 private val Muted = Color(0xFF91A69B)
 
-private enum class Mode(val label: String, val hint: String) {
-    CHAT("Чат", "Спроси что-нибудь у GG AI..."),
-    SEARCH("Поиск", "Что найти в интернете?"),
-    IMAGE("Изображения", "Опиши изображение, которое хочешь создать...")
-}
+private enum class Mode(val label: String) { CHAT("Чат"), IMAGE("Изображения") }
 private data class ChatMessage(val text: String, val fromUser: Boolean)
 
 class MainActivity : ComponentActivity() {
@@ -42,10 +52,83 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 private fun GGAIApp() {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val engine = remember { AiChat.getInferenceEngine(context.applicationContext) }
+    val scope = rememberCoroutineScope()
+    val messages = remember { mutableStateListOf(ChatMessage("Привет! Я GG AI. Сначала загрузи локальную модель Qwen, затем можно общаться без интернета.", false)) }
     var mode by remember { mutableStateOf(Mode.CHAT) }
     var prompt by remember { mutableStateOf("") }
-    var messages by remember { mutableStateOf(listOf(ChatMessage("Привет! Я GG AI. Выбери режим и напиши, чем помочь.", false))) }
-    var notice by remember { mutableStateOf("Прототип интерфейса · Qwen 3.5 будет подключён через защищённый API") }
+    var notice by remember { mutableStateOf("Модель ещё не загружена · около 563 МБ · загрузка по Wi‑Fi") }
+    var modelReady by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var downloadId by remember { mutableLongStateOf(-1L) }
+    var completedDownloadId by remember { mutableLongStateOf(-1L) }
+    val modelFile = remember(context) {
+        File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS), MODEL_FILE)
+    }
+    val downloadManager = remember(context) {
+        context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+    }
+
+    DisposableEffect(context) {
+        val receiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context?, intent: Intent?) {
+                val id = intent?.getLongExtra(DownloadManager.EXTRA_DOWNLOAD_ID, -1L) ?: -1L
+                if (id > 0L) completedDownloadId = id
+            }
+        }
+        context.registerReceiver(
+            receiver,
+            IntentFilter(DownloadManager.ACTION_DOWNLOAD_COMPLETE),
+            Context.RECEIVER_NOT_EXPORTED
+        )
+        onDispose { context.unregisterReceiver(receiver) }
+    }
+
+    LaunchedEffect(Unit) {
+        if (modelFile.exists() && modelFile.length() > 100_000_000L) {
+            busy = true
+            notice = "Найдена модель. Загружаю в память телефона…"
+            try {
+                engine.loadModel(modelFile.absolutePath)
+                engine.setSystemPrompt(SYSTEM_PROMPT)
+                modelReady = true
+                notice = "Qwen 3.5 0.8B готова · чат работает офлайн"
+            } catch (e: Exception) {
+                notice = "Не удалось открыть модель: ${e.message ?: "ошибка"}"
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    LaunchedEffect(completedDownloadId, downloadId) {
+        if (completedDownloadId > 0L && completedDownloadId == downloadId) {
+            val cursor = downloadManager.query(DownloadManager.Query().setFilterById(downloadId))
+            val status = try {
+                if (cursor.moveToFirst()) cursor.getInt(cursor.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS))
+                else DownloadManager.STATUS_FAILED
+            } finally {
+                cursor.close()
+            }
+            if (status == DownloadManager.STATUS_SUCCESSFUL && modelFile.exists()) {
+                busy = true
+                notice = "Модель скачана. Загружаю Qwen…"
+                try {
+                    engine.loadModel(modelFile.absolutePath)
+                    engine.setSystemPrompt(SYSTEM_PROMPT)
+                    modelReady = true
+                    notice = "Qwen 3.5 0.8B готова · чат работает офлайн"
+                } catch (e: Exception) {
+                    notice = "Ошибка загрузки модели: ${e.message ?: "неизвестная ошибка"}"
+                } finally {
+                    busy = false
+                }
+            } else {
+                notice = "Загрузка модели не завершилась. Проверь интернет и свободное место."
+            }
+        }
+    }
 
     MaterialTheme(colorScheme = darkColorScheme(
         background = Bg, surface = Panel, primary = Green,
@@ -53,7 +136,7 @@ private fun GGAIApp() {
     )) {
         Column(
             Modifier.fillMaxSize().background(Bg).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(Green), contentAlignment = Alignment.Center) {
@@ -62,12 +145,15 @@ private fun GGAIApp() {
                 Spacer(Modifier.width(11.dp))
                 Column(Modifier.weight(1f)) {
                     Text("GG AI", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("by 777GDONLINE", color = Muted, fontSize = 11.sp)
+                    Text("by 777GDONLINE · локальный ИИ", color = Muted, fontSize = 11.sp)
                 }
                 Text("Qwen 3.5", color = Green, fontSize = 12.sp, fontWeight = FontWeight.Bold)
             }
 
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Panel).padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Mode.values().forEach { item ->
                     val selected = mode == item
                     TextButton(
@@ -77,9 +163,7 @@ private fun GGAIApp() {
                             containerColor = if (selected) Color(0xFF244637) else Color.Transparent,
                             contentColor = if (selected) Green else Muted
                         )
-                    ) {
-                        Text(item.label, fontSize = 11.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal)
-                    }
+                    ) { Text(item.label, fontSize = 12.sp) }
                 }
             }
 
@@ -97,7 +181,7 @@ private fun GGAIApp() {
                         Text("✦", color = Green, fontSize = 54.sp)
                         Text("Генерация изображений", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                         Spacer(Modifier.height(8.dp))
-                        Text("Опиши идею в поле ниже. Подключение модели изображений появится в следующей версии.", color = Muted, fontSize = 13.sp)
+                        Text("Локальная генерация появится отдельным этапом. Сейчас настраиваем офлайн-чат для твоего телефона.", color = Muted, fontSize = 13.sp)
                     }
                 } else {
                     LazyColumn(
@@ -117,7 +201,7 @@ private fun GGAIApp() {
                                 ) {
                                     Text(if (message.fromUser) "Ты" else "GG AI", color = if (message.fromUser) Green else Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                                     Spacer(Modifier.height(4.dp))
-                                    Text(message.text, color = Ink, fontSize = 14.sp)
+                                    Text(message.text.ifBlank { "…" }, color = Ink, fontSize = 14.sp)
                                 }
                             }
                         }
@@ -125,7 +209,51 @@ private fun GGAIApp() {
                 }
             }
 
-            Text(notice, color = Muted, fontSize = 10.sp)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(notice, color = Muted, fontSize = 10.sp)
+                    Text("Модель хранится на устройстве; сообщения не отправляются на сервер.", color = Muted, fontSize = 9.sp)
+                }
+                Spacer(Modifier.width(8.dp))
+                Button(
+                    enabled = !busy && !modelReady && downloadId < 0L,
+                    onClick = {
+                        if (modelFile.exists() && modelFile.length() > 100_000_000L) {
+                            scope.launch {
+                                busy = true
+                                notice = "Загружаю модель…"
+                                try {
+                                    engine.loadModel(modelFile.absolutePath)
+                                    engine.setSystemPrompt(SYSTEM_PROMPT)
+                                    modelReady = true
+                                    notice = "Qwen 3.5 0.8B готова · чат работает офлайн"
+                                } catch (e: Exception) {
+                                    notice = "Ошибка: ${e.message ?: "не удалось загрузить модель"}"
+                                } finally { busy = false }
+                            }
+                        } else {
+                            try {
+                                val request = DownloadManager.Request(Uri.parse(MODEL_URL))
+                                    .setTitle("GG AI · Qwen 3.5 0.8B")
+                                    .setDescription("Загрузка локальной языковой модели, около 563 МБ")
+                                    .setAllowedOverMetered(false)
+                                    .setAllowedOverRoaming(false)
+                                    .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+                                    .setDestinationInExternalFilesDir(context, Environment.DIRECTORY_DOWNLOADS, MODEL_FILE)
+                                downloadId = downloadManager.enqueue(request)
+                                notice = "Загрузка началась. Подключись к Wi‑Fi; можно свернуть приложение."
+                            } catch (e: Exception) {
+                                notice = "Не удалось начать загрузку: ${e.message ?: "ошибка"}"
+                            }
+                        }
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    Text(if (modelReady) "Готово" else if (busy) "Подожди…" else if (downloadId > 0L) "Загрузка…" else "Загрузить Qwen", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -138,30 +266,42 @@ private fun GGAIApp() {
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(Green),
                     decorationBox = { inner ->
                         Box {
-                            if (prompt.isEmpty()) Text(mode.hint, color = Muted, fontSize = 13.sp)
+                            if (prompt.isEmpty()) Text("Напиши сообщение GG AI…", color = Muted, fontSize = 13.sp)
                             inner()
                         }
                     }
                 )
                 Button(
+                    enabled = modelReady && !busy && mode == Mode.CHAT && prompt.isNotBlank(),
                     onClick = {
                         val text = prompt.trim()
                         if (text.isNotEmpty()) {
-                            if (mode == Mode.CHAT) {
-                                messages = messages + ChatMessage(text, true) + ChatMessage(
-                                    "Это демонстрационный экран. Подключение Qwen 3.5 ещё не настроено — для реальных ответов нужен API и защищённое хранение ключа.",
-                                    false
-                                )
-                            } else {
-                                notice = if (mode == Mode.SEARCH) "Поиск будет подключён через поисковый API." else "Генерация будет подключена через модель изображений."
-                            }
                             prompt = ""
+                            messages.add(ChatMessage(text, true))
+                            messages.add(ChatMessage("", false))
+                            val answerIndex = messages.lastIndex
+                            busy = true
+                            scope.launch {
+                                try {
+                                    engine.sendUserPrompt(text, 256).collect { token ->
+                                        val old = messages[answerIndex]
+                                        messages[answerIndex] = old.copy(text = old.text + token)
+                                    }
+                                    if (messages[answerIndex].text.isBlank()) {
+                                        messages[answerIndex] = ChatMessage("Модель не вернула текст. Попробуй ещё раз.", false)
+                                    }
+                                } catch (e: Exception) {
+                                    messages[answerIndex] = ChatMessage("Ошибка генерации: ${e.message ?: "неизвестная ошибка"}", false)
+                                } finally {
+                                    busy = false
+                                }
+                            }
                         }
                     },
                     shape = CircleShape,
                     colors = ButtonDefaults.buttonColors(containerColor = Green, contentColor = Bg),
                     contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp)
-                ) { Text(if (mode == Mode.IMAGE) "Создать" else "Отправить", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
+                ) { Text("Отправить", fontSize = 11.sp, fontWeight = FontWeight.Bold) }
             }
         }
     }
