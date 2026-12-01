@@ -57,3 +57,10 @@ The app uses Android's system DownloadManager to save APK files in the device's 
 ## Safety
 
 Only distribute apps from trusted developers. Before accepting public community uploads, add review and malware-scanning processes.
+
+
+## GG AI — local image generation
+
+GG AI includes a separate image-generation screen using the SDXS-512 Tiny GGUF model (about 683 MB). The model is downloaded on demand and generation is designed to run locally with stable-diffusion.cpp; no image API or cloud inference is used. The Qwen chat model is unloaded while the image generator is active to reduce memory pressure, then reloaded when returning to chat. Device performance and compatibility must be verified on each phone.
+
+Third-party components and model licensing are documented in `ggai/THIRD_PARTY_NOTICES.md` and the model repository. SDXS model weights are distributed under their stated model license.
