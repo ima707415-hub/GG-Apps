@@ -65,9 +65,9 @@ jobs:
       - name: Publish GG Blocks release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: gg-blocks-v1.0.0
-          name: GG Blocks v1.0.0
-          body: "Первая версия GG Blocks — блочная головоломка от 777GDONLINE."
+          tag_name: gg-blocks-v1.1.0
+          name: GG Blocks v1.1.0
+          body: "GG Blocks 1.1: исправления багов, более плавное перетаскивание фигур и звуковые эффекты."
           files: ggblocks/build/outputs/apk/debug/ggblocks-debug.apk
           overwrite_files: true
           make_latest: false
