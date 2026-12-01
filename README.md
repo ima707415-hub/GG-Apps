@@ -1,33 +1,59 @@
 # GG Apps
 
-A community Android app marketplace concept by **777GDONLINE**.
+A community Android app marketplace by **777GDONLINE**.
 
 ## Project
 
-- Native Android application built with Kotlin and Jetpack Compose
-- Custom dark-green interface
+- Native Android app built with Kotlin and Jetpack Compose
+- Dark-green interface
 - Application ID: `com.ggapps.store`
 - Minimum Android version: Android 7.0 (API 24)
-- Free app discovery is the goal
 
 ## Build an APK
 
-Every push to `main` triggers the GitHub Actions workflow **Build GG Apps APK**.
+Every push to `main` triggers **Build GG Apps APK**.
 
-When the workflow succeeds, download the `GG-Apps-debug` artifact from the Actions run. It contains:
+When the workflow succeeds, download the `GG-Apps-debug` artifact from the Actions run. It contains `app-debug.apk`.
 
-`app-debug.apk`
+## Serverless app catalogue and downloads
 
-You can also run the build locally with Gradle 8.9 and JDK 17:
+GG Apps reads its public catalogue from [catalog.json](catalog.json) in this repository. No custom backend/server is required.
 
-```bash
-gradle :app:assembleDebug
+To publish an app manually:
+
+1. Create a GitHub Release in this repository (or another public repository).
+2. Attach the app's APK file to that release.
+3. Copy the direct asset URL. It has a form like `https://github.com/OWNER/REPO/releases/download/TAG/app.apk`.
+4. Edit `catalog.json` and add an entry:
+
+```json
+[
+  {
+    "name": "My App",
+    "category": "Tools",
+    "description": "A short app description",
+    "icon": "✦",
+    "downloads": "New",
+    "apkUrl": "https://github.com/OWNER/REPO/releases/download/TAG/app.apk"
+  }
+]
 ```
 
-## Current status
+5. Commit the updated catalogue to `main`. GG Apps will load it on its next launch.
 
-Version 1.0 is an initial interface prototype. The app catalogue currently contains sample entries. APK uploads, secure hosting, app review, and real downloads are not implemented yet.
+The APK link must use HTTPS. Use only APKs you own or have permission to distribute. Include a clear version, developer name, and source information in the release.
+
+## Download behavior
+
+The app uses Android's system DownloadManager to save APK files in the device's Downloads folder. Android controls installation and asks the user for confirmation; GG Apps does not install apps silently.
+
+## Current limitations
+
+- Catalogue publishing is manual through GitHub.
+- There is no in-app upload, user account, moderation queue, or download counter.
+- The catalogue starts empty until a real APK release is added.
+- Downloads require an internet connection and a publicly accessible HTTPS APK URL.
 
 ## Safety
 
-Before public APK distribution is enabled, uploads need file validation, malware scanning, moderation, and clear developer/source information.
+Only distribute apps from trusted developers. Before accepting public community uploads, add review and malware-scanning processes.
