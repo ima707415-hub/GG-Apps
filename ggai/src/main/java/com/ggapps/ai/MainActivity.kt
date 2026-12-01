@@ -28,6 +28,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.arm.aichat.AiChat
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.io.File
 
 private const val MODEL_FILE = "Qwen3.5-0.8B-Q4_0.gguf"
@@ -83,6 +85,22 @@ private fun GGAIApp() {
             Context.RECEIVER_NOT_EXPORTED
         )
         onDispose { context.unregisterReceiver(receiver) }
+    }
+
+    LaunchedEffect(mode) {
+        if (modelReady) {
+            if (mode == Mode.IMAGE) {
+                withContext(Dispatchers.IO) { engine.cleanUp() }
+            } else {
+                try {
+                    engine.loadModel(modelFile.absolutePath)
+                    engine.setSystemPrompt(SYSTEM_PROMPT)
+                    notice = "Qwen 3.5 0.8B готова · чат работает офлайн"
+                } catch (e: Exception) {
+                    notice = "Не удалось снова загрузить Qwen: ${e.message ?: "ошибка"}"
+                }
+            }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -157,6 +175,7 @@ private fun GGAIApp() {
                 Mode.values().forEach { item ->
                     val selected = mode == item
                     TextButton(
+                        enabled = !busy,
                         onClick = { mode = item },
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.textButtonColors(
