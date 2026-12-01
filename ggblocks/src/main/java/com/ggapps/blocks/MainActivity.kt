@@ -6,6 +6,9 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.input.pointer.consume
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -13,6 +16,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -61,6 +67,11 @@ private fun GGBlocksGame() {
     var lines by remember { mutableIntStateOf(0) }
     var message by remember { mutableStateOf("Выбери фигуру, затем клетку на поле") }
     var gameOver by remember { mutableStateOf(false) }
+    var boardOrigin by remember { mutableStateOf(Offset.Zero) }
+    var boardWidth by remember { mutableFloatStateOf(0f) }
+    var boardHeight by remember { mutableFloatStateOf(0f) }
+    val trayCenters = remember { mutableStateMapOf<Int, Offset>() }
+    var dragDelta by remember { mutableStateOf(Offset.Zero) }
 
     fun restart() {
         board = List(64) { -1 }
@@ -169,7 +180,13 @@ private fun GGBlocksGame() {
             Text(message, color = Color(0xFFB8C3E8), fontSize = 12.sp, minLines = 2)
 
             Column(
-                Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(14.dp))
+                Modifier.fillMaxWidth().aspectRatio(1f)
+                    .onGloballyPositioned {
+                        boardOrigin = it.positionInRoot()
+                        boardWidth = it.size.width.toFloat()
+                        boardHeight = it.size.height.toFloat()
+                    }
+                    .clip(RoundedCornerShape(14.dp))
                     .background(Panel).padding(5.dp),
                 verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
@@ -193,8 +210,48 @@ private fun GGBlocksGame() {
                 pieces.forEachIndexed { index, piece ->
                     Box(
                         Modifier.weight(1f).fillMaxHeight().padding(3.dp)
+                            .onGloballyPositioned {
+                                trayCenters[index] = it.positionInRoot() +
+                                    Offset(it.size.width / 2f, it.size.height / 2f)
+                            }
                             .clip(RoundedCornerShape(12.dp))
                             .background(if (selected == index) Color(0xFF344A78) else Panel)
+                            .pointerInput(index, piece, boardOrigin, boardWidth, boardHeight) {
+                                detectDragGestures(
+                                    onDragStart = {
+                                        if (piece != null && !gameOver) {
+                                            selected = index
+                                            dragDelta = Offset.Zero
+                                            message = "Перетащи фигуру на поле"
+                                        }
+                                    },
+                                    onDragEnd = {
+                                        val center = trayCenters[index]
+                                        if (piece != null && selected == index && center != null &&
+                                            boardWidth > 0f && boardHeight > 0f
+                                        ) {
+                                            val drop = center + dragDelta
+                                            val localX = drop.x - boardOrigin.x
+                                            val localY = drop.y - boardOrigin.y
+                                            if (localX >= 0f && localY >= 0f &&
+                                                localX < boardWidth && localY < boardHeight
+                                            ) {
+                                                val col = (localX / (boardWidth / 8f)).toInt()
+                                                val row = (localY / (boardHeight / 8f)).toInt()
+                                                placeAt(row, col)
+                                            } else {
+                                                message = "Отпусти фигуру над игровым полем"
+                                                selected = -1
+                                            }
+                                        }
+                                        dragDelta = Offset.Zero
+                                    },
+                                    onDragCancel = { dragDelta = Offset.Zero; selected = -1 }
+                                ) { change, amount ->
+                                    change.consume()
+                                    if (piece != null && !gameOver) dragDelta += amount
+                                }
+                            }
                             .clickable { if (piece != null && !gameOver) selected = index },
                         contentAlignment = Alignment.Center
                     ) {
@@ -203,7 +260,7 @@ private fun GGBlocksGame() {
                     }
                 }
             }
-            Text("Нажми на фигуру, затем на поле, чтобы поставить её.", color = Color(0xFF8491B8), fontSize = 10.sp)
+            Text("Перетащи фигуру из нижнего ряда на игровое поле.", color = Color(0xFF8491B8), fontSize = 10.sp)
             if (gameOver) {
                 Button(onClick = { restart() }, modifier = Modifier.fillMaxWidth()) {
                     Text("Играть снова")
