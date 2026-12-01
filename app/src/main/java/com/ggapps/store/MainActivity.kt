@@ -166,7 +166,7 @@ private fun HomeScreen(
         }
         item {
             Column(Modifier.fillMaxWidth().background(SurfaceGreen, RoundedCornerShape(24.dp)).padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("Discover something\nnew.", color = WhiteGreen, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
+                Text("Открой для себя\nновое.", color = WhiteGreen, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold)
                 Text("Независимые приложения. Бесплатно для всех.", color = Muted, fontSize = 14.sp)
                 OutlinedTextField(
                     value = search, onValueChange = onSearchChange, modifier = Modifier.fillMaxWidth(),
