@@ -13,7 +13,10 @@
     "description": "Яркая блочная головоломка с классическим режимом, заданиями и уровнями",
     "icon": "🧩",
     "downloads": "0",
-    "apkUrl": "https://github.com/ima707415-hub/GG-Apps/releases/download/gg-blocks-v1.0.0/ggblocks-debug.apk"
+    "apkUrl": "https://github.com/ima707415-hub/GG-Apps/releases/download/gg-blocks-v1.0.0/ggblocks-debug.apk",
+    "packageName": "com.ggapps.blocks",
+    "version": "1.0",
+    "versionCode": 1
   },
   {
     "name": "GG AI",
@@ -21,6 +24,9 @@
     "description": "Локальный ИИ: чат Qwen 3.5 и генерация изображений SDXS без API",
     "icon": "🤖",
     "downloads": "0",
-    "apkUrl": "https://github.com/ima707415-hub/GG-Apps/releases/download/gg-ai-v0.2.0/ggai-debug.apk"
+    "apkUrl": "https://github.com/ima707415-hub/GG-Apps/releases/download/gg-ai-v0.2.0/ggai-debug.apk",
+    "packageName": "com.ggapps.ai",
+    "version": "0.2",
+    "versionCode": 2
   }
 ]
