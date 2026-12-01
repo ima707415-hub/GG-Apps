@@ -20,7 +20,7 @@ jobs:
         with:
           gradle-version: "8.9"
       - name: Build debug APKs
-        run: gradle :app:assembleDebug :ggblocks:assembleDebug
+        run: gradle :app:assembleDebug :ggblocks:assembleDebug :ggai:assembleDebug
       - name: Publish GG Blocks release
         uses: softprops/action-gh-release@v2
         with:
@@ -41,4 +41,11 @@ jobs:
         with:
           name: GG-Blocks-debug
           path: ggblocks/build/outputs/apk/debug/ggblocks-debug.apk
+          if-no-files-found: error
+
+      - name: Upload GG AI APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: GG-AI-debug
+          path: ggai/build/outputs/apk/debug/ggai-debug.apk
           if-no-files-found: error
