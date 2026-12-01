@@ -4,7 +4,7 @@ on:
     branches: [ "main" ]
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -21,6 +21,15 @@ jobs:
           gradle-version: "8.9"
       - name: Build debug APKs
         run: gradle :app:assembleDebug :ggblocks:assembleDebug
+      - name: Publish GG Blocks release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: gg-blocks-v1.0.0
+          name: GG Blocks v1.0.0
+          body: "Первая версия GG Blocks — блочная головоломка от 777GDONLINE."
+          files: ggblocks/build/outputs/apk/debug/ggblocks-debug.apk
+          overwrite_files: true
+          make_latest: false
       - name: Upload GG Apps APK
         uses: actions/upload-artifact@v4
         with:
